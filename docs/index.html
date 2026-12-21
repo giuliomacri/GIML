@@ -1,0 +1,356 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>GIML · Ganymede's interior from Juice observables</title>
+<meta name="description" content="A neural network that predicts the interior structure of Ganymede from the observables of ESA's Juice mission. Macrì & Casotto (2025), A&A 699, A261.">
+<style>
+  :root {
+    --bg: #f6f5f2; --card: #ffffff; --ink: #1f2328; --muted: #5f6670; --line: #e3e1dc;
+    --accent: #2f5f8f; --warn: #a3471b;
+    --shell: #e2d6c3; --ocean: #5f93c4; --hpice: #d9e5f2; --mantle: #b5865e; --core: #f2a65a;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; }
+  a { color: var(--accent); }
+  .wrap { max-width: 1240px; margin: 0 auto; padding: 28px 24px 48px; }
+  header { margin-bottom: 22px; }
+  .tag { font-size: 12px; letter-spacing: .12em; text-transform: uppercase; color: var(--muted); }
+  h1 { font-size: 28px; line-height: 1.2; margin: 4px 0 8px; font-weight: 650; }
+  .lead { max-width: 820px; color: var(--muted); margin: 0; }
+  .grid { display: grid; grid-template-columns: 370px 1fr; gap: 20px; align-items: start; }
+  @media (max-width: 900px) { .grid { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 18px 20px; }
+  .card + .card { margin-top: 20px; }
+  h2 { font-size: 16px; margin: 0 0 12px; font-weight: 650; }
+  table.obs { width: 100%; border-collapse: collapse; }
+  table.obs th { text-align: left; font-weight: 500; color: var(--muted); font-size: 12px; padding: 0 0 6px; }
+  table.obs td { padding: 5px 0; vertical-align: top; }
+  table.obs td.lbl { padding-top: 9px; padding-right: 8px; }
+  .sym { font-family: "Times New Roman", Times, serif; font-style: italic; font-size: 17px; }
+  .unit { color: var(--muted); font-size: 12px; }
+  input[type=number] { width: 100%; font: inherit; font-variant-numeric: tabular-nums; padding: 6px 8px;
+         border: 1px solid #cfccc5; border-radius: 6px; background: #fff; }
+  input[type=number]:focus { outline: 2px solid #bcd1e6; border-color: var(--accent); }
+  td.val { width: 118px; } td.err { width: 74px; padding-left: 8px; }
+  .range { display: none; font-size: 12px; color: var(--warn); line-height: 1.3; margin-top: 3px; }
+  .out .range { display: block; }
+  .out input { border-color: var(--warn); }
+  .controls { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-top: 14px; }
+  select { font: inherit; padding: 6px 8px; border: 1px solid #cfccc5; border-radius: 6px; background: #fff; }
+  button { font: inherit; padding: 7px 14px; border-radius: 6px; border: 1px solid #cfccc5; background: #fff; cursor: pointer; }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  button:disabled { opacity: .6; cursor: default; }
+  .note { font-size: 13px; color: var(--muted); margin: 12px 0 0; }
+  .status { font-size: 13px; color: var(--muted); min-height: 20px; }
+  .structure { display: grid; grid-template-columns: 250px 1fr; gap: 20px; align-items: center; }
+  @media (max-width: 640px) { .structure { grid-template-columns: 1fr; } }
+  table.res { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  table.res th, table.res td { padding: 6px 8px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+  table.res th:first-child, table.res td:first-child { text-align: left; }
+  table.res th { font-size: 12px; font-weight: 500; color: var(--muted); }
+  .sw { display: inline-block; width: 11px; height: 11px; border-radius: 2px; margin-right: 8px; vertical-align: -1px; border: 1px solid rgba(0,0,0,.15); }
+  .pm { color: var(--muted); }
+  .extra { margin-top: 10px; font-size: 14px; font-variant-numeric: tabular-nums; }
+  .hists { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px 14px; }
+  @media (max-width: 1100px) { .hists { grid-template-columns: repeat(3, 1fr); } }
+  @media (max-width: 640px) { .hists { grid-template-columns: repeat(2, 1fr); } }
+  .hist .t { font-size: 13px; font-weight: 600; }
+  .hist .s { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+  .hist svg { display: block; width: 100%; height: auto; }
+  .row-head { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+  .how p { margin: 0 0 10px; max-width: 900px; }
+  .how p:last-child { margin-bottom: 0; }
+  footer { margin-top: 26px; font-size: 13px; color: var(--muted); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="tag">GIML</div>
+    <h1>Ganymede's interior from Juice observables</h1>
+    <p class="lead">A neural network trained on about 9.6 million synthetic interior models of Ganymede predicts
+      the thickness and density of its five layers, the ocean conductivity and the shell viscosity from eight
+      quantities that ESA's Juice mission will measure.
+      <a href="https://doi.org/10.1051/0004-6361/202554481">Macrì &amp; Casotto (2025), A&amp;A 699, A261</a> ·
+      <a href="https://github.com/giuliomacri/GIML">Code on GitHub</a></p>
+  </header>
+
+  <div class="grid">
+    <div>
+      <div class="card">
+        <h2>Observables</h2>
+        <table class="obs">
+          <thead><tr><th></th><th>Value</th><th style="padding-left:8px">Noise (%)</th></tr></thead>
+          <tbody id="obs"></tbody>
+        </table>
+        <div class="controls">
+          <button class="primary" id="run">Predict</button>
+          <select id="n" aria-label="Number of predictions">
+            <option value="1000">1,000 predictions</option>
+            <option value="10000" selected>10,000 predictions</option>
+            <option value="50000">50,000 predictions</option>
+          </select>
+          <button id="example">Paper example</button>
+        </div>
+        <p class="note">Before each prediction, Gaussian noise is added to each observable. Its standard deviation is
+          this percentage of the observable's distance from the training-set mean, in units of the training-set
+          spread. The paper uses 1%. The paper example gives the distributions of Fig. 5.</p>
+      </div>
+    </div>
+
+    <div>
+      <div class="card">
+        <div class="row-head">
+          <h2>Predicted interior</h2>
+          <div class="status" id="status">Loading the model…</div>
+        </div>
+        <div class="structure">
+          <svg id="xsec" viewBox="0 0 250 250" role="img" aria-label="Cross-section of Ganymede with the predicted mean layer boundaries"></svg>
+          <div>
+            <table class="res">
+              <thead><tr><th>Layer</th><th>Thickness (km)</th><th>Density (kg/m³)</th></tr></thead>
+              <tbody id="res"></tbody>
+            </table>
+            <div class="extra" id="extra"></div>
+          </div>
+        </div>
+        <p class="note">Mean ± standard deviation of the predictions. The cross-section is to scale and uses the mean
+          values. The core is drawn with its predicted radius.</p>
+      </div>
+
+      <div class="card">
+        <div class="row-head">
+          <h2>Distributions</h2>
+          <button id="csv" disabled>Download samples (CSV)</button>
+        </div>
+        <div class="hists" id="hists"></div>
+      </div>
+
+      <div class="card how">
+        <h2>How it works</h2>
+        <p>The training set contains interior models of Ganymede with five layers: an icy shell, a liquid ocean,
+          high-pressure ice, a silicate mantle and a liquid iron core. Thicknesses, densities, shell viscosity and ocean
+          conductivity are sampled at random, with the total mass and radius fixed to Ganymede's. For each model the
+          observables are computed with physical models: the tidal Love numbers h<sub>2</sub> and k<sub>2</sub> and their
+          phase lags with PyALMA3, the libration amplitude of the shell, the amplitude and phase lag of the magnetic field
+          induced in the ocean, and the moment of inertia.</p>
+        <p>The network (4 hidden layers of 128 neurons) learns the inverse map from observables to interior. Its dropout
+          layers stay active during prediction, so every run gives a slightly different answer (Monte Carlo dropout). Running
+          it thousands of times, each time with noise added to the observables, gives the distributions above.</p>
+        <p>The shell, ocean and high-pressure ice are well constrained. The mantle and core are not: the observables are
+          barely sensitive to them, so their predictions stay close to the training average (Sect. 7 of the paper).
+          Results outside the training ranges are not reliable.</p>
+      </div>
+    </div>
+  </div>
+
+  <footer>Everything runs in your browser; nothing is sent to a server.</footer>
+</div>
+
+<script src="giml.js"></script>
+<script>
+(function () {
+  "use strict";
+  const LAYERS = [
+    { name: "Icy shell", d: 0, rho: 5, color: "var(--shell)", hex: "#e2d6c3" },
+    { name: "Ocean", d: 1, rho: 6, color: "var(--ocean)", hex: "#5f93c4" },
+    { name: "HP ice", d: 2, rho: 7, color: "var(--hpice)", hex: "#d9e5f2" },
+    { name: "Mantle", d: 3, rho: 8, color: "var(--mantle)", hex: "#b5865e" },
+    { name: "Core", d: 4, rho: 9, color: "var(--core)", hex: "#f2a65a" },
+  ];
+  const OBS = [
+    { sym: "C/MR²", unit: "", label: "Polar moment of inertia" },
+    { sym: "Re(h<sub>2</sub>)", unit: "", label: "Radial Love number" },
+    { sym: "Re(k<sub>2</sub>)", unit: "", label: "Gravitational Love number" },
+    { sym: "φ<sub>h2</sub>", unit: "deg", label: "Phase lag of h₂" },
+    { sym: "φ<sub>k2</sub>", unit: "deg", label: "Phase lag of k₂" },
+    { sym: "A", unit: "", label: "Induced field amplitude" },
+    { sym: "φ<sub>A</sub>", unit: "deg", label: "Induced field phase lag" },
+    { sym: "L<sub>s</sub>", unit: "m", label: "Shell libration amplitude" },
+  ];
+  const HISTS = [
+    { j: 0, t: "Shell thickness", u: "km", dp: 1 }, { j: 1, t: "Ocean thickness", u: "km", dp: 1 },
+    { j: 2, t: "HP ice thickness", u: "km", dp: 0 }, { j: 3, t: "Mantle thickness", u: "km", dp: 0 },
+    { j: 4, t: "Core thickness", u: "km", dp: 0 },
+    { j: 5, t: "Shell density", u: "kg/m³", dp: 0 }, { j: 6, t: "Ocean density", u: "kg/m³", dp: 0 },
+    { j: 7, t: "HP ice density", u: "kg/m³", dp: 0 }, { j: 8, t: "Mantle density", u: "kg/m³", dp: 0 },
+    { j: 9, t: "Core density", u: "kg/m³", dp: 0 },
+    { j: 11, t: "Shell viscosity", u: "log₁₀ Pa s", dp: 2 }, { j: 10, t: "Ocean conductivity", u: "S/m", dp: 2 },
+  ];
+  const HIST_COLOR = [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1];
+
+  let model, json, last;
+  const $ = (id) => document.getElementById(id);
+  const fmt = (v, dp) => v.toLocaleString("en-US", { minimumFractionDigits: dp, maximumFractionDigits: dp });
+
+  function buildInputs() {
+    const tb = $("obs");
+    OBS.forEach((o, i) => {
+      const tr = document.createElement("tr");
+      tr.id = "row" + i;
+      tr.innerHTML =
+        `<td class="lbl"><span class="sym">${o.sym}</span>${o.unit ? ` <span class="unit">(${o.unit})</span>` : ""}` +
+        `<div class="unit">${o.label}</div></td>` +
+        `<td class="val"><input type="number" step="any" id="x${i}" aria-label="${o.label}">` +
+        `<div class="range" id="r${i}"></div></td>` +
+        `<td class="err"><input type="number" step="any" min="0" id="e${i}" value="1" aria-label="Noise on ${o.label} in percent"></td>`;
+      tb.appendChild(tr);
+      $("x" + i).addEventListener("input", () => checkRange(i));
+    });
+  }
+
+  function setExample() {
+    json.example_x.forEach((v, i) => { $("x" + i).value = v; $("e" + i).value = 1; checkRange(i); });
+  }
+
+  function checkRange(i) {
+    const v = parseFloat($("x" + i).value), lo = json.X.min[i], hi = json.X.max[i];
+    const out = !(v >= lo && v <= hi);
+    $("row" + i).classList.toggle("out", out && !isNaN(v));
+    $("r" + i).textContent = `Outside the training range ${+lo.toPrecision(3)} to ${+hi.toPrecision(3)}`;
+  }
+
+  function stats(arr) {
+    let s = 0, s2 = 0;
+    for (const v of arr) { s += v; s2 += v * v; }
+    const m = s / arr.length;
+    return { mean: m, std: Math.sqrt(Math.max(s2 / arr.length - m * m, 0)) };
+  }
+
+  function column(y, j, nY, factor) {
+    const n = y.length / nY, out = new Float64Array(n);
+    for (let k = 0; k < n; k++) out[k] = y[k * nY + j] * factor;
+    return out;
+  }
+
+  function quantile(sorted, q) {
+    const pos = (sorted.length - 1) * q, lo = Math.floor(pos), hi = Math.ceil(pos);
+    return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+  }
+
+  function drawHist(col, h, colorHex) {
+    const sorted = Float64Array.from(col).sort();
+    let lo = quantile(sorted, 0.002), hi = quantile(sorted, 0.998);
+    if (hi - lo < 1e-9) { lo -= 0.5; hi += 0.5; }
+    const nb = 36, counts = new Array(nb).fill(0);
+    for (const v of col) {
+      const b = Math.floor((v - lo) / (hi - lo) * nb);
+      if (b >= 0 && b < nb) counts[b]++;
+    }
+    const st = stats(col), max = Math.max(...counts);
+    const W = 200, H = 120, pb = 20, pt = 4, pl = 14, pr = 14, PW = W - pl - pr;
+    const sx = (v) => pl + (v - lo) / (hi - lo) * PW, sy = (c) => H - pb - c / max * (H - pb - pt);
+    let bars = "";
+    counts.forEach((c, b) => {
+      const x0 = pl + b / nb * PW, w = PW / nb;
+      bars += `<rect x="${x0.toFixed(2)}" y="${sy(c).toFixed(2)}" width="${(w + 0.3).toFixed(2)}" height="${(H - pb - sy(c)).toFixed(2)}" fill="${colorHex}" />`;
+    });
+    const mx = sx(st.mean);
+    const ticks = niceTicks(lo, hi, 3).map((t) =>
+      `<line x1="${sx(t)}" x2="${sx(t)}" y1="${H - pb}" y2="${H - pb + 3}" stroke="#8a8f96"/>` +
+      `<text x="${sx(t)}" y="${H - 5}" font-size="11" text-anchor="middle" fill="#5f6670">${+t.toPrecision(4)}</text>`).join("");
+    return `<div class="hist"><div class="t">${h.t}</div>` +
+      `<div class="s">${fmt(st.mean, h.dp)} ± ${fmt(st.std, h.dp)} ${h.u}</div>` +
+      `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Histogram of ${h.t}">` +
+      `<g stroke="rgba(0,0,0,.25)" stroke-width="0.4">${bars}</g>` +
+      `<line x1="${pl}" x2="${W - pr}" y1="${H - pb}" y2="${H - pb}" stroke="#8a8f96"/>` +
+      `<line x1="${mx}" x2="${mx}" y1="${pt}" y2="${H - pb}" stroke="#1f2328" stroke-width="1.2" stroke-dasharray="3 2"/>` +
+      ticks + `</svg></div>`;
+  }
+
+  function niceTicks(lo, hi, n) {
+    const span = hi - lo, step0 = span / n, mag = Math.pow(10, Math.floor(Math.log10(step0)));
+    const step = [1, 2, 2.5, 5, 10].map((f) => f * mag).find((s) => span / s <= n + 0.5) || 10 * mag;
+    const out = [];
+    for (let t = Math.ceil(lo / step) * step; t <= hi + 1e-12; t += step) out.push(t);
+    return out;
+  }
+
+  function drawSection(means) {
+    // means: thickness fractions of the radius for shell, ocean, HP ice, mantle; core radius fraction
+    const c = 125, R = 118;
+    const ds = Math.max(means[0], 0), dOc = Math.max(means[1], 0), di = Math.max(means[2], 0);
+    const radii = [1, 1 - ds, 1 - ds - dOc, 1 - ds - dOc - di, Math.max(means[4], 0)];
+    let s = "";
+    LAYERS.forEach((L, k) => {
+      const r = Math.max(radii[k], 0) * R;
+      s += `<circle cx="${c}" cy="${c}" r="${r.toFixed(2)}" fill="${L.hex}" stroke="rgba(0,0,0,.25)" stroke-width="0.6"/>`;
+    });
+    $("xsec").innerHTML = s;
+  }
+
+  function render(res) {
+    const nY = model.nY, Rkm = json.radius_km;
+    const rows = LAYERS.map((L, k) => {
+      const d = stats(column(res.y, L.d, nY, Rkm)), rho = stats(column(res.y, L.rho, nY, 1));
+      return `<tr><td><span class="sw" style="background:${L.color}"></span>${L.name}</td>` +
+        `<td>${fmt(d.mean, 0)} <span class="pm">± ${fmt(d.std, 0)}</span></td>` +
+        `<td>${fmt(rho.mean, 0)} <span class="pm">± ${fmt(rho.std, 0)}</span></td></tr>`;
+    });
+    $("res").innerHTML = rows.join("");
+    const sig = stats(column(res.y, 10, nY, 1)), eta = stats(column(res.y, 11, nY, 1));
+    $("extra").innerHTML =
+      `Ocean conductivity: ${fmt(sig.mean, 2)} <span class="pm">± ${fmt(sig.std, 2)}</span> S/m<br>` +
+      `Shell viscosity: ${fmt(eta.mean, 2)} <span class="pm">± ${fmt(eta.std, 2)}</span> log₁₀ Pa s`;
+    drawSection([0, 1, 2, 3, 4].map((j) => stats(column(res.y, j, nY, 1)).mean));
+    $("hists").innerHTML = HISTS.map((h, i) =>
+      drawHist(column(res.y, h.j, nY, h.u === "km" ? Rkm : 1), h, LAYERS[HIST_COLOR[i]].hex)).join("");
+  }
+
+  async function run() {
+    const x = [], err = [];
+    for (let i = 0; i < 8; i++) {
+      const v = parseFloat($("x" + i).value), e = parseFloat($("e" + i).value);
+      if (!isFinite(v) || !isFinite(e) || e < 0) { $("status").textContent = "Check the values: every field needs a number."; return; }
+      x.push(v); err.push(e / 100);
+    }
+    const n = parseInt($("n").value, 10);
+    $("run").disabled = true;
+    const t0 = performance.now();
+    const res = await GIML.posterior(model, x, err, n, {
+      chunk: 1000, onProgress: (d, tot) => { $("status").textContent = `Running… ${Math.round(100 * d / tot)}%`; },
+    });
+    last = res;
+    render(res);
+    $("status").textContent = `${n.toLocaleString("en-US")} predictions in ${((performance.now() - t0) / 1000).toFixed(1)} s`;
+    $("run").disabled = false;
+    $("csv").disabled = false;
+  }
+
+  function downloadCSV() {
+    if (!last) return;
+    const nY = model.nY, Rkm = json.radius_km, n = last.y.length / nY;
+    const head = ["d_s_km", "d_o_km", "d_i_km", "d_m_km", "d_c_km", "rho_s", "rho_o", "rho_i", "rho_m", "rho_c", "sigma_o", "log_eta_s"];
+    const lines = [head.join(",")];
+    for (let k = 0; k < n; k++) {
+      const row = [];
+      for (let j = 0; j < 12; j++) {
+        const v = last.y[k * nY + j] * (j < 5 ? Rkm : 1);
+        row.push(+v.toPrecision(7));
+      }
+      lines.push(row.join(","));
+    }
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(new Blob([lines.join("\n")], { type: "text/csv" }));
+    a.download = "giml_samples.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  }
+
+  buildInputs();
+  fetch("model.json").then((r) => r.json()).then((j) => {
+    json = j;
+    model = GIML.loadModel(j);
+    setExample();
+    $("run").addEventListener("click", run);
+    $("example").addEventListener("click", () => { setExample(); run(); });
+    $("csv").addEventListener("click", downloadCSV);
+    run();
+  }).catch(() => { $("status").textContent = "Could not load model.json."; });
+})();
+</script>
+</body>
+</html>

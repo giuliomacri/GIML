@@ -1,0 +1,11 @@
+# Datasets (the 10^7-model dataset is about 4 GB)
+data/
+*.csv
+*.mat
+
+# Python
+__pycache__/
+.ipynb_checkpoints/
+
+# macOS
+.DS_Store

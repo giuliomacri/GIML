@@ -1,0 +1,11 @@
+numpy
+pandas
+scipy
+scikit-learn
+tensorflow
+matplotlib
+seaborn
+tabulate
+tqdm
+mpmath
+PyALMA3
