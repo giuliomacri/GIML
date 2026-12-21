@@ -10,15 +10,17 @@ A neural network predicts the interior structure of Ganymede (thickness and dens
 
 ## How it works
 
-```mermaid
-flowchart LR
-    A["10<sup>7</sup> random interior models<br>with Ganymede's mass and radius"] --> B["Observables of each model<br>Love numbers, libration,<br>induced field, moment of inertia"]
-    B --> C["Neural network trained<br>to map observables<br>back to the interior"]
-    C --> D["Thousands of predictions<br>with dropout on<br>and noisy observables"]
-    D --> E["Distribution of interiors<br>compatible with<br>the observables"]
-```
+<p align="center">
+  <img src="images/giml_pipeline.svg" width="100%" alt="Pipeline: 10^7 random interior models, their 8 observables, a neural network trained on them, and 10^4 predictions with dropout and noisy observables giving a distribution of interiors">
+</p>
 
 ### 1. Interior models
+
+<p align="center">
+  <img src="images/gim_interior.png" width="340" alt="Cutaway of Ganymede showing the icy shell, ocean, high-pressure ice, mantle and core">
+  <br>
+  <em>The five layers of the interior models (Fig. 1 of the paper).</em>
+</p>
 
 Each model has five spherical layers of uniform density. Thicknesses, densities, shell viscosity and ocean conductivity are drawn at random in these ranges (Table 2 of the paper), with Ganymede's radius R = 2631.2 km:
 
@@ -44,13 +46,30 @@ For every model, the code computes the eight observables that the network uses a
 | A, φ<sub>A</sub> | Amplitude and phase lag of the magnetic field induced in the ocean | Uniformly conducting ocean at Jupiter's synodic period (9.93 h), as in Vance et al. (2021) |
 | L<sub>s</sub> | Libration amplitude of the icy shell at the equator (m) | Baland & Van Hoolst (2010) |
 
-Models with h₂ < 1, k₂ < 0.2 or L<sub>s</sub> > 4.6 km are removed, which leaves 9,574,169 models.
+Models with h₂ < 1, k₂ < 0.2 or L<sub>s</sub> > 4.6 km are removed, which leaves 9,574,169 models. Their observables and interior parameters are distributed as follows:
+
+<p align="center">
+  <img src="images/gim_input_dist.png" width="100%" alt="Histograms of the eight observables in the training set">
+  <img src="images/gim_output_dist.png" width="100%" alt="Histograms of the interior parameters in the training set">
+  <br>
+  <em>Observables (top, logarithmic counts) and interior parameters (bottom) of the training set (Fig. A.1 of the paper).</em>
+</p>
 
 ### 3. Network
 
 A fully connected network maps the 8 observables to the 13 interior parameters: 4 hidden layers of 128 ReLU neurons, each followed by a dropout layer with rate 0.02. Inputs and outputs are standardized to zero mean and unit variance. The network is trained with mean squared error loss and the AdamW optimizer, on 80% of the models, and validated on the other 20%.
 
-![Predicted versus actual interior parameters for the validation set](images/gim_actual_vs_pred.png)
+<p align="center">
+  <img src="images/gim_network.png" width="480" alt="Network schematic: eight observables in, four hidden layers, interior parameters out">
+  <br>
+  <em>The network. A cross marks a node switched off by dropout (Fig. 2 of the paper).</em>
+</p>
+
+<p align="center">
+  <img src="images/gim_actual_vs_pred.png" width="100%" alt="Predicted versus actual interior parameters for the validation set">
+  <br>
+  <em>Predicted versus actual interior parameters for the validation set; the green line is a perfect prediction (Fig. 3 of the paper).</em>
+</p>
 
 On the validation set, a single prediction has these mean absolute errors:
 
@@ -66,7 +85,11 @@ The mantle and core are poorly constrained: the observables are barely sensitive
 
 The dropout layers stay active during prediction, so each run of the network gives a slightly different answer (Monte Carlo dropout, Gal & Ghahramani 2016). Before each run, Gaussian noise is added to the standardized observables, with a standard deviation of 1% of each standardized value. Repeating this 10⁴ times gives a distribution of interior structures compatible with the observables (Fig. 5 of the paper):
 
-![Distribution of the predicted interior parameters for the observables x* of Fig. 5 in the paper](images/gim_posterior_dist.png)
+<p align="center">
+  <img src="images/gim_posterior_dist.png" width="100%" alt="Distribution of the predicted interior parameters for the observables x* of Fig. 5 in the paper">
+  <br>
+  <em>Predicted distributions for one set of observables; dashed lines are the true values (Fig. 5 of the paper).</em>
+</p>
 
 ## Repository
 
