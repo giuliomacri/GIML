@@ -21,6 +21,9 @@ OUT_PATH = os.path.join(HERE, "docs", "model.json")
 
 # The representative observables x* of Fig. 5 and Table 3 in the paper, from the dataset (pre-filled in the GUI)
 EXAMPLE_X = [0.34112, 1.51325, 0.5504, 0.26875, 0.32914, 0.94925, 3.34834, 230.843]
+# The interior structure y* that produced x* in the dataset (the dashed lines of Fig. 5)
+EXAMPLE_Y = [0.01271, 0.05578, 0.13673, 0.63722, 0.15756, 859.22882, 1182.05946, 1268.69378,
+             2634.34909, 6893.6039, 0.81745, 15.78067, 13.0]
 
 
 def b64(a):
@@ -52,6 +55,7 @@ def main():
         "Y": {"names": [n for n, _, _ in Y_FEATURES], "labels": [d for _, d, _ in Y_FEATURES],
               "units": [u for _, _, u in Y_FEATURES], **scalers["Y"]},
         "example_x": EXAMPLE_X,
+        "example_y": EXAMPLE_Y,
         "radius_km": 2631.2,
     }
     os.makedirs(os.path.dirname(OUT_PATH), exist_ok=True)
